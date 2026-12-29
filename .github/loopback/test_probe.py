@@ -24,8 +24,15 @@ class ProbeTests(unittest.TestCase):
                 server.shutdown()
                 thread.join()
         self.assertEqual(server.samples, [("/v1/chat/completions", (("user-agent", marker),))])
-        report = summarize("copilot", server.samples[0][1], {})
+        report = summarize("copilot", server.samples[0][1], {"status": "unknown"})
+        self.assertFalse(report["expected"])
         self.assertNotIn(marker, json.dumps(report))
+
+    def test_runtime_observation_is_not_an_app_match(self):
+        pairs = (("user-agent", "copilot-agent-runtime/1.0.129"),)
+        result = compare(pairs, "target/debug/examples/identify")
+        self.assertTrue(summarize("copilot", pairs, result)["expected"])
+        self.assertFalse(summarize("copilot", pairs * 2, result)["expected"])
 
     def test_fixture_parity(self):
         with open("fixtures/cases.jsonl") as stream:

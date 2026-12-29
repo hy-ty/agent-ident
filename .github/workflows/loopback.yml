@@ -35,9 +35,12 @@ jobs:
         env:
           CLIENT: ${{ matrix.client }}
         run: |
+          # Copilot unpacks native modules under its temporary home.
+          mode=noexec
+          if [[ "$CLIENT" == copilot ]]; then mode="exec"; fi
           docker run --rm --init --network none --read-only --cap-drop ALL \
             --security-opt no-new-privileges --pids-limit 256 --memory 4g \
-            --tmpfs /tmp:rw,nosuid,nodev,size=512m,mode=1777 \
+            --tmpfs "/tmp:rw,$mode,nosuid,nodev,size=512m,mode=1777" \
             -v "$PWD/sdks/python/src:/sdk:ro" \
             -v "$PWD/target/debug/examples/identify:/identify:ro" \
             loopback "$CLIENT" | tee -a "$GITHUB_STEP_SUMMARY"

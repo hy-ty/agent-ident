@@ -141,23 +141,38 @@ def summarize(client, pairs, result):
     sdk = result.get("sdk", {}).get("rule")
     surface = result.get("surface", {}).get("rule")
     version = VERSIONS[client]
-    expected = {
-        "openai": sdk == "openai.python.ua" and app is None
-        and result["sdk"].get("version") == version and len(headers) == 7,
-        "claude": app == "claude.code.ua" and surface == "claude.code.sdk_cli"
-        and ua == f"claude-cli/{version} (external, sdk-cli)" and headers.get("x-app") == "cli",
-        "codex": app == "codex.codex.ua" and surface == "codex.codex.codex_exec"
-        and headers.get("originator") == "codex_exec" and result["app"].get("version") == version,
-        "copilot": bool(ua) and app is None,
-    }
+    if client == "openai":
+        expected = (
+            sdk == "openai.python.ua" and app is None
+            and result["sdk"].get("version") == version
+            and headers.keys() == ALLOWED - {"x-app", "originator"}
+        )
+    elif client == "claude":
+        expected = (
+            app == "claude.code.ua" and surface == "claude.code.sdk_cli"
+            and ua == f"claude-cli/{version} (external, sdk-cli)"
+            and headers.get("x-app") == "cli"
+        )
+    elif client == "codex":
+        expected = (
+            app == "codex.codex.ua" and surface == "codex.codex.codex_exec"
+            and headers.get("originator") == "codex_exec"
+            and result["app"].get("version") == version
+        )
+    else:
+        # This is an observation about one provider, not a unique app identifier.
+        expected = (
+            pairs == (("user-agent", f"copilot-agent-runtime/{version}"),)
+            and result == {"status": "unknown"}
+        )
     return {
         "headers": sorted(headers.keys() & ALLOWED),
         "app_rule": app,
         "sdk_rule": sdk,
         "surface_rule": surface,
         "ua_has_client_version": version in ua,
-        "ua_has_copilot": "copilot" in ua.lower(),
-        "expected": expected[client],
+        "status": result["status"],
+        "expected": expected,
     }
 
 
@@ -167,8 +182,9 @@ def run(client):
     runs = [capture(client) for _ in range(2)]
     samples = [sample for batch in runs for sample in batch]
     route, first = samples[0]
-    stable = all(path == route and pairs == first for path, pairs in samples)
-    report = summarize(client, first, compare(first))
+    results = {pairs: compare(pairs) for pairs in {pairs for _, pairs in samples}}
+    stable = len(results) == 1 and all(path == route for path, _ in samples)
+    report = summarize(client, first, results[first])
     report.update(
         client=client, version=VERSIONS[client], route=route,
         posts=[len(batch) for batch in runs], stable=stable, parity=True,
