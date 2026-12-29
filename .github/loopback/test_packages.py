@@ -1,5 +1,6 @@
 import io
 import json
+import subprocess
 import tarfile
 import tempfile
 import unittest
@@ -84,6 +85,20 @@ class CatalogTests(unittest.TestCase):
         run.side_effect = download
         with self.assertRaisesRegex(ValueError, "integrity"):
             fetch(client, directory)
+
+    @patch("packages.subprocess.run")
+    def test_wheel_failure_classification(self, run):
+        for i, (message, error) in enumerate(
+            [
+                (b"DO NOT MATCH THE HASHES. Connection aborted", ValueError),
+                (b"private-marker", ValueError),
+                (b"Connection timed out", subprocess.CalledProcessError),
+            ]
+        ):
+            run.return_value = subprocess.CompletedProcess(["pip"], 1, stderr=message)
+            with self.assertRaises(error) as failure:
+                fetch(load_client("openai"), self.directory / str(i))
+            self.assertNotIn("private-marker", str(failure.exception))
 
     def test_binary_selection(self):
         for i, entries in enumerate(

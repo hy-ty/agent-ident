@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 from client_config import ADAPTERS, load_client
 from discover import discover
-from monitor import main, parse_report, prepare, read_report, verify
+from monitor import main, observe, parse_report, prepare, read_report, verify
 
 CLIENT = load_client("copilot")
 GOOD = {"status": "passed", "posts": 3, "digest": "a" * 64}
@@ -75,6 +75,21 @@ class MonitorTests(unittest.TestCase):
                 prepare(CLIENT, Path("."), Path("."), "image", None), status
             )
             self.assertEqual(run.call_count, count)
+
+    @patch("monitor.subprocess.run")
+    @patch("monitor.subprocess.Popen")
+    @patch("monitor.read_report", side_effect=KeyboardInterrupt)
+    def test_cancel_removes_only_this_container(self, read, popen, cleanup):
+        proc = popen.return_value.__enter__.return_value
+        proc.poll.return_value = None
+        with self.assertRaises(KeyboardInterrupt):
+            observe(CLIENT, "image", Path("binary"), b"k" * 32)
+        proc.kill.assert_called_once()
+        proc.wait.assert_called_once()
+        args = popen.call_args.args[0]
+        name = args[args.index("--name") + 1]
+        self.assertRegex(name, r"^probe-[a-f0-9]{24}$")
+        self.assertEqual(cleanup.call_args.args[0], ["docker", "rm", "-f", name])
 
     @patch("monitor.check")
     def test_disabled_and_restore(self, check):

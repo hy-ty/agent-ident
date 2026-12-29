@@ -44,7 +44,7 @@ def fetch(client, directory):
     directory.mkdir(exist_ok=False)
     if client.adapter == "openai":
         check_lock(client)
-        subprocess.run(
+        result = subprocess.run(
             [
                 *PIP,
                 "download",
@@ -65,8 +65,26 @@ def fetch(client, directory):
                 "-r",
                 LOCK,
             ],
-            check=True,
+            check=False,
+            capture_output=True,
         )
+        if result.returncode:
+            # pip uses the same exit code for transport and integrity errors.
+            # Retry only recognized availability failures. Never echo diagnostics.
+            message = result.stderr.lower()
+            if b"hash" in message or not any(
+                marker in message
+                for marker in (
+                    b"connection",
+                    b"timed out",
+                    b"no matching distribution",
+                    b"temporary failure",
+                    b"http error",
+                    b"max retries exceeded",
+                )
+            ):
+                raise ValueError("Wheel download failed validation")
+            result.check_returncode()
     else:
         path = directory / "package.tgz"
         subprocess.run(

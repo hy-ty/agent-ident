@@ -160,6 +160,8 @@ def prepare(client, context, work, image, packages):
                 return "unsafe"
         else:
             return "unavailable"
+    elif not packages.is_dir():
+        return "unavailable"
     build = subprocess.run(
         [
             "docker",
