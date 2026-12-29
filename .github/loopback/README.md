@@ -12,13 +12,31 @@ no scheduled, push or pull request trigger.
 | Codex | Exec with a custom Responses provider | Codex, headless, exec originator |
 | Copilot CLI | Offline OpenAI-compatible provider | Runtime marker, unknown app |
 
-Each job starts the client twice in one container, with a fresh temporary
-home for each launch. A loopback server responds with HTTP 400 and forwards
-nothing. Each launch must send a POST to a configured model route. A nonzero
-client exit after the response is expected. The probe compares the ordered
-allow-listed headers and route across observations, then checks the full
-SDK results on each distinct input. The workflow discards container output
-and reports pass or fail. It uploads no artifacts.
+Use **Run workflow** on the default branch. Choose `all`, an individual
+client, or `compare` for both reviewed Copilot releases. Runs share one
+concurrency group. The independent discovery job in a full run reads PyPI
+and npm release metadata, including the Codex Linux package. It never
+installs a discovered release, updates a pin or writes to the repository.
+Pull requests run synthetic tests only.
+
+Each observation gets a new container and temporary home. Only loopback
+may be active. The server forwards nothing and returns HTTP 400. Nonzero
+client exits after a model POST are expected. Other requests are ignored.
+A launch is limited to 45 seconds, 64 model POSTs and 128 KiB of allowed
+headers. Each connection has a five-second read timeout. Oversized values
+are rejected. The container has 4 GiB of memory, a 256-process limit, a
+read-only root and 512 MiB of temporary storage. Only Copilot needs an
+executable temporary mount for its native modules.
+
+Both SDKs must agree on the complete result and candidate multiset for
+each distinct input. The reviewed templates in `baselines/` specify exact
+signals and expected results for each mode. Only explicit `{version}` slots
+vary between reviewed versions. Within a run the controller checks HMACs
+of the route and ordered header pairs using a fresh key passed over stdin.
+Reports are size-limited and validated before formatting. No key, digest,
+raw request, client output or exception text goes into summaries, caches
+or artifacts. The reported versions come from the pins or validated
+registry metadata.
 
 Hosted observations are for monitoring only. Follow the
 [capture review process](../../CONTRIBUTING.md#capture-review) before
@@ -40,31 +58,37 @@ Use Linux x86-64, Docker with BuildKit, curl, Python with pip, and a trusted
 checkout. Build the Rust example as above. Use a Linux x86-64 executable for
 the container even when running Docker on a different platform.
 
-```bash
-set -euo pipefail
-client=openai
-work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
-python3 .github/loopback/packages.py fetch "$client" "$work/packages"
-image="loopback-$client:local"
-docker build --platform linux/amd64 --network none \
-  --build-context packages="$work/packages" --build-arg CLIENT="$client" \
-  -t "$image" .github/loopback
-mode=noexec
-if [[ "$client" == copilot ]]; then mode="exec"; fi
-docker run --rm --init --platform linux/amd64 --network none \
-  --read-only --cap-drop ALL --security-opt no-new-privileges \
-  --pids-limit 256 --memory 4g \
-  --tmpfs "/tmp:rw,$mode,nosuid,nodev,size=512m,mode=1777" \
-  -v "$PWD/sdks/python/src:/sdk:ro" \
-  -v "$PWD/target/debug/examples/identify:/identify:ro" "$image"
+```sh
+python3 .github/loopback/monitor.py openai
+python3 .github/loopback/monitor.py compare
+python3 .github/loopback/discover.py
 ```
 
-The fetch step uses the network. Docker may also need to pull the pinned
-base image. Installation and capture run offline. Copilot needs an executable
-temporary filesystem for its bundled native modules. No client inherits host
-credentials. Only loopback may be up. The guard tolerates known inactive
-Linux tunnel interfaces and rejects unexpected devices.
+Use `--binary PATH` for an alternate Linux identifier. Package fetch and the
+base image pull need network access. Installation and probes run offline.
+No client inherits host credentials. The network guard tolerates known
+inactive Linux tunnel interfaces and rejects unexpected devices.
+
+## Respond to a failure
+
+- `unavailable` indicates a download, startup or timeout problem or no model
+  POST. Transient downloads and missing observations get one retry. Check
+  distribution availability and rerun the individual client.
+- `signal_change` includes route, header, version or stability differences.
+  Reproduce locally before reviewing a baseline change. Request counts
+  are diagnostic only.
+- `regression` or `sdk_mismatch` requires checking attribution and SDK parity.
+  Block affected changes until a regression test explains the difference.
+- `unsafe` includes installation, isolation, limit and output validation
+  failures. Stop the affected probe. For potential exposure, disable the
+  workflow, cancel active jobs and follow [SECURITY.md](../../SECURITY.md).
+
+Set the repository variable `LOOPBACK_DISABLED` to space-separated adapter
+names to skip those probes, including comparisons. Discovery remains
+independent. To restore a client, revert the affected pins and baseline to
+a reviewed revision, run the synthetic checks, remove its name from the
+variable and dispatch the single-client job. Verify the two POST counts,
+stability and SDK agreement before resuming full runs.
 
 ## Review an update
 
@@ -84,5 +108,8 @@ Linux tunnel interfaces and rejects unexpected devices.
 4. For a base image update, inspect the official Python image index and pin
    the Linux amd64 manifest digest in the Dockerfile. Check the glibc and
    Python ABI requirements of all four clients.
-5. Run the tests and repeat the affected probes. Review any change to the
+5. Review the version list and literal fields under `baselines/`. For
+   Copilot, retain the other reviewed pin in `comparisons/copilot.json`
+   and run `compare`. Both must match the same template.
+6. Run the tests and repeat the affected probes. Review any change to the
    expected observations before updating the checks.
