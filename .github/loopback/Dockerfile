@@ -6,7 +6,8 @@ COPY clients/ clients/
 ARG CLIENT
 RUN --network=none --mount=type=bind,from=packages,target=/packages \
     python packages.py install "$CLIENT" /packages && printf '%s' "$CLIENT" > selected
-COPY probe.py .
+COPY baselines/ baselines/
+COPY probe.py protocol.py .
 ENV PYTHONPATH=/sdk PYTHONDONTWRITEBYTECODE=1
 USER 10001:10001
 ENTRYPOINT ["python", "/probe/probe.py"]

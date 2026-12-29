@@ -1,0 +1,13 @@
+{
+  "adapter": "copilot",
+  "version": "1.0.128",
+  "platform": "linux/amd64",
+  "source": "https://registry.npmjs.org/@github/copilot-linux-x64/-/copilot-linux-x64-1.0.128.tgz",
+  "digest": "sha512:8d070e81820f9e52950b503e4316c24e72635cda9e83b2c5b988567c2c7d3c22da24bb9a0ae5407c89a6544ce523c16a540526e7a968e74ff8785ec306323ecf",
+  "mode": "offline",
+  "paths": [
+    "/v1/chat/completions",
+    "/v1/responses"
+  ],
+  "timeout_seconds": 45
+}

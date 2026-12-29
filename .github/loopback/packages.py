@@ -137,4 +137,7 @@ if __name__ == "__main__":
     parser.add_argument("directory", type=Path)
     args = parser.parse_args()
     operation = fetch if args.action == "fetch" else install
-    operation(load_client(args.client), args.directory)
+    try:
+        operation(load_client(args.client), args.directory)
+    except subprocess.CalledProcessError:
+        sys.exit(2)

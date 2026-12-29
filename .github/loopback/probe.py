@@ -1,6 +1,7 @@
 """Compare real loopback requests in memory. Emit only bounded summaries."""
 
 import contextlib
+import hmac
 import json
 import os
 import signal
@@ -9,14 +10,22 @@ import subprocess
 import sys
 import tempfile
 import threading
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import time
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 import agent_ident
 from agent_ident._signals import SIGNAL_SPECS
 from client_config import ROOT, load_client
+from protocol import MAX_BYTES, MAX_POSTS, baseline
 
-ALLOWED = {name for name, _, _ in SIGNAL_SPECS}
+LIMITS = {name: size for name, _, size in SIGNAL_SPECS}
+
+
+class Failure(Exception):
+    pass
+
+
 OPENAI_CALL = """
 import sys
 from openai import OpenAI
@@ -64,28 +73,50 @@ class Receiver(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+    timeout = 5
+
+    def reject(self):
+        self.send_response_only(400)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def send_error(self, *args, **kwargs):
+        self.reject()
+
     def do_POST(self):
-        route = self.path.partition("?")[0]
+        # BaseHTTPRequestHandler normalizes a leading double slash.
+        route = self.requestline.split()[1].partition("?")[0]
         if route in self.server.routes:
             pairs = tuple(
                 (key.lower(), value)
                 for key, value in self.headers.raw_items()
-                if key.lower() in ALLOWED
+                if key.lower() in LIMITS
             )
-            self.server.samples.append((route, pairs))
-        self.send_response(400)
-        self.send_header("Content-Length", "0")
-        self.end_headers()
+            self.server.record(route, pairs)
+        self.reject()
 
 
-class Server(ThreadingHTTPServer):
+class Server(HTTPServer):
     def __init__(self, client):
         self.routes = client.paths
         self.samples = []
+        self.total = 0
+        self.overflow = threading.Event()
         super().__init__(("127.0.0.1", 0), Receiver)
 
+    def record(self, route, pairs):
+        # http.server decodes the header block with ISO-8859-1, one byte per character.
+        self.total += sum(len(k) + len(v) for k, v in pairs)
+        if (
+            len(self.samples) >= MAX_POSTS
+            or self.total > MAX_BYTES
+            or any(len(v) > LIMITS[k] for k, v in pairs)
+        ):
+            self.overflow.set()
+        elif not self.overflow.is_set():
+            self.samples.append((route, pairs))
+
     def handle_error(self, request, client_address):
-        # Do not log request data, even on a disconnected socket.
         pass
 
 
@@ -93,7 +124,9 @@ def capture(client):
     with Server(client) as server, tempfile.TemporaryDirectory() as home:
         base = f"http://127.0.0.1:{server.server_port}"
         args, env = command(client, base, home)
-        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread = threading.Thread(
+            target=server.serve_forever, args=(0.05,), daemon=True
+        )
         thread.start()
         try:
             with subprocess.Popen(
@@ -106,19 +139,20 @@ def capture(client):
                 stderr=subprocess.DEVNULL,
             ) as proc:
                 try:
-                    code = proc.wait(timeout=client.timeout_seconds)
-                except subprocess.TimeoutExpired:
-                    code = "timeout"
+                    deadline = time.monotonic() + client.timeout_seconds
+                    while proc.poll() is None and not server.overflow.wait(0.05):
+                        if time.monotonic() >= deadline:
+                            raise Failure("unavailable")
                 finally:
                     with contextlib.suppress(ProcessLookupError):
                         os.killpg(proc.pid, signal.SIGKILL)
         finally:
             server.shutdown()
             thread.join()
-    if not server.samples or code == "timeout":
-        raise SystemExit(
-            f"No completed model probe (exit={code}, posts={len(server.samples)})"
-        )
+    if server.overflow.is_set():
+        raise Failure("unsafe")
+    if not server.samples:
+        raise Failure("unavailable")
     return server.samples
 
 
@@ -133,54 +167,40 @@ def compare(pairs, binary="/identify"):
         check=True,
     )
     result = agent_ident.identify(raw).to_dict()
-    if json.loads(rust.stdout)["expected"] != result:
-        raise SystemExit("SDK mismatch")
+    candidates = [
+        c.to_dict()
+        for c in agent_ident.candidates(agent_ident.Signals.from_headers(raw))
+    ]
+    actual = json.loads(rust.stdout)
+    if actual["expected"] != result or sorted(
+        actual["candidates"], key=canonical
+    ) != sorted(candidates, key=canonical):
+        raise Failure("sdk_mismatch")
     return result
 
 
-def summarize(client, pairs, result):
-    # Never print free-form fields, including SDK-extracted version strings.
-    headers = dict(pairs)
-    ua = headers.get("user-agent", "")
-    app = result.get("app", {}).get("rule")
-    sdk = result.get("sdk", {}).get("rule")
-    surface = result.get("surface", {}).get("rule")
-    version = client.version
-    client = client.adapter
-    if client == "openai":
-        expected = (
-            sdk == "openai.python.ua"
-            and app is None
-            and result["sdk"].get("version") == version
-            and headers.keys() == ALLOWED - {"x-app", "originator"}
-        )
-    elif client == "claude":
-        expected = (
-            app == "claude.code.ua"
-            and surface == "claude.code.sdk_cli"
-            and ua == f"claude-cli/{version} (external, sdk-cli)"
-            and headers.get("x-app") == "cli"
-        )
-    elif client == "codex":
-        expected = (
-            app == "codex.codex.ua"
-            and surface == "codex.codex.codex_exec"
-            and headers.get("originator") == "codex_exec"
-            and result["app"].get("version") == version
-        )
-    else:
-        # This is an observation about one provider, not a unique app identifier.
-        expected = pairs == (
-            ("user-agent", f"copilot-agent-runtime/{version}"),
-        ) and result == {"status": "unknown"}
+def canonical(value):
+    return json.dumps(value, sort_keys=True, separators=(",", ":")).encode("ascii")
+
+
+def evaluate(client, samples, key):
+    spec = baseline(client)
+    distinct = {pairs for _, pairs in samples}
+    results = {pairs: compare(pairs) for pairs in distinct}
+    route, first = samples[0]
+    if (
+        any(path != spec["route"] for path, _ in samples)
+        or len(distinct) != 1
+        or len(first) != len(spec["signals"])
+        or dict(first) != spec["signals"]
+    ):
+        raise Failure("signal_change")
+    if results[first] != spec["expected"]:
+        raise Failure("regression")
     return {
-        "headers": sorted(headers.keys() & ALLOWED),
-        "app_rule": app,
-        "sdk_rule": sdk,
-        "surface_rule": surface,
-        "ua_has_client_version": version in ua,
-        "status": result["status"],
-        "expected": expected,
+        "status": "passed",
+        "posts": len(samples),
+        "digest": hmac.digest(key, canonical([route, first]), "sha256").hex(),
     }
 
 
@@ -206,28 +226,21 @@ def check_network():
             raise SystemExit("Expected only loopback to be up")
 
 
-def run(client):
-    check_network()
-    runs = [capture(client) for _ in range(2)]
-    samples = [sample for batch in runs for sample in batch]
-    route, first = samples[0]
-    results = {pairs: compare(pairs) for pairs in {pairs for _, pairs in samples}}
-    stable = len(results) == 1 and all(path == route for path, _ in samples)
-    report = summarize(client, first, results[first])
-    report.update(
-        client=client.adapter,
-        version=client.version,
-        route=route,
-        posts=[len(batch) for batch in runs],
-        stable=stable,
-        parity=True,
-        ruleset=agent_ident.RULESET_VERSION,
-        network="loopback",
-    )
-    print(json.dumps(report, sort_keys=True))
-    if not stable or not report["expected"]:
-        raise SystemExit("Check the compatibility summary")
+def run():
+    try:
+        check_network()
+        key = sys.stdin.buffer.read(33)
+        if len(key) != 32:
+            raise Failure("unsafe")
+        client = load_client((ROOT / "selected").read_text(encoding="ascii"))
+        return evaluate(client, capture(client), key)
+    except Failure as failure:
+        return {"status": failure.args[0]}
+    except (OSError, subprocess.SubprocessError):
+        return {"status": "unavailable"}
+    except (SystemExit, ValueError, KeyError, TypeError):
+        return {"status": "unsafe"}
 
 
 if __name__ == "__main__":
-    run(load_client((ROOT / "selected").read_text(encoding="ascii")))
+    print(canonical(run()).decode("ascii"))

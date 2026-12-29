@@ -1,0 +1,29 @@
+{
+  "platform": "linux/amd64",
+  "mode": "exec",
+  "provider": "custom-responses",
+  "versions": [
+    "0.180.0"
+  ],
+  "route": "/v1/responses",
+  "signals": {
+    "user-agent": "codex_exec/{version} (Debian 13.0.0; x86_64) unknown (codex_exec; {version})",
+    "originator": "codex_exec"
+  },
+  "expected": {
+    "status": "matched",
+    "app": {
+      "brand": "codex",
+      "product": "codex",
+      "category": "coding_agent",
+      "confidence": "medium",
+      "rule": "codex.codex.ua",
+      "version": "{version}"
+    },
+    "surface": {
+      "id": "headless",
+      "confidence": "medium",
+      "rule": "codex.codex.codex_exec"
+    }
+  }
+}
