@@ -1,0 +1,12 @@
+{
+  "adapter": "claude",
+  "version": "2.1.353",
+  "platform": "linux/amd64",
+  "source": "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-x64/-/claude-code-linux-x64-2.1.353.tgz",
+  "digest": "sha512:2cb56b6e8e49e03e3fffa23b7488230728966b5d5c2934b852b8fad4bc84e39e0f47ca1ae239e9f719835ea4e2859f6a77ab6f1a155ac701ef501b0cda1b6a72",
+  "mode": "print",
+  "paths": [
+    "/v1/messages"
+  ],
+  "timeout_seconds": 45
+}

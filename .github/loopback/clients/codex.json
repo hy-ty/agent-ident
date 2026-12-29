@@ -1,0 +1,12 @@
+{
+  "adapter": "codex",
+  "version": "0.180.0",
+  "platform": "linux/amd64",
+  "source": "https://registry.npmjs.org/@openai/codex/-/codex-0.180.0-linux-x64.tgz",
+  "digest": "sha512:27834356eb39a264c22bea2737e6bc28551c5e63f675d737141fc53e292b1907c8539789c8c67fe60bb96efa78f7ef696dbbf1d98c0ee950ccaa64fe6ab73242",
+  "mode": "exec",
+  "paths": [
+    "/v1/responses"
+  ],
+  "timeout_seconds": 45
+}
