@@ -1,0 +1,44 @@
+name: Loopback compatibility
+on:
+  push:
+    branches: [test/loopback-capture]
+    paths:
+      - .github/loopback/**
+      - .github/workflows/loopback.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        client: [openai, claude, codex, copilot]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Build the existing Rust identifier and test the collector
+        run: |
+          cargo build -p agent-ident --example identify --features serde --locked
+          PYTHONPATH=sdks/python/src python3 -m unittest discover .github/loopback
+      - name: Prepare a pinned client without running it
+        env:
+          CLIENT: ${{ matrix.client }}
+        run: |
+          docker build --build-arg CLIENT="$CLIENT" -t loopback .github/loopback
+      - name: Compare two offline runs against both SDKs
+        env:
+          CLIENT: ${{ matrix.client }}
+        run: |
+          docker run --rm --init --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges --pids-limit 256 --memory 4g \
+            --tmpfs /tmp:rw,nosuid,nodev,size=512m,mode=1777 \
+            -v "$PWD/sdks/python/src:/sdk:ro" \
+            -v "$PWD/target/debug/examples/identify:/identify:ro" \
+            loopback "$CLIENT" | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
