@@ -7,6 +7,14 @@ API and Evidence.
 
 ## [Unreleased]
 
+### Rules
+
+### Behavior changes
+
+### API
+
+### Evidence
+
 ## [0.4.1] - 2026-12-21
 
 This release is the first since 0.3.1 and adds six coding-agent client rules,
