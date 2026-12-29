@@ -4,9 +4,11 @@
 
 ## Evidence
 
-<!-- For rule changes: link each source with a pinned commit or tag. -->
+<!-- For each changed rule, identify the source and the exact versions checked.
+For new captures, complete the checklist in CONTRIBUTING.md under Capture review. -->
 
-- [ ] Every new or changed rule cites a public, pinned source (or my own loopback capture) in `data/sources.jsonl`.
+- [ ] Every new or changed rule cites pinned first-party evidence or a maintainer's verified personal-device loopback capture in `data/sources.jsonl`.
+- [ ] No hosted CI observation was used as a source or fixture.
 - [ ] I did not copy rules, regular expressions, ordering or test data from another rule set.
 
 ## Fixtures

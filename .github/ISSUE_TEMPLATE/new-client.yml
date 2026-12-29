@@ -22,7 +22,7 @@ body:
     id: headers
     attributes:
       label: Header values
-      description: Only User-Agent, originator, x-app or x-stainless-* values. Replace anything personal with placeholders.
+      description: Share only public values allowed by spec/matching.md §2.1. Discard unsafe samples entirely. If no safe sample is available, describe the signal without including its value.
       render: text
     validations:
       required: true
@@ -30,6 +30,6 @@ body:
     id: evidence
     attributes:
       label: Evidence
-      description: Link to the client's source code at a pinned commit, vendor documentation, or describe your own loopback capture.
+      description: Link to pinned client code or vendor documentation, or describe how to reproduce the observation. Hosted CI can flag a change but cannot verify a rule.
     validations:
       required: true
