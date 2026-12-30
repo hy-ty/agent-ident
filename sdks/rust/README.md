@@ -9,13 +9,15 @@ Pass raw header pairs to preserve repeated names and invalid bytes.
 
 ## Add the dependency
 
+The examples target the 0.5 series. Until it is published, use
+`cargo add agent-ident` to select the latest release.
+
 ```toml
 [dependencies]
-agent-ident = "~0.4"
+agent-ident = "~0.5"
 ```
 
-Or run `cargo add agent-ident` to select the latest published release, then pin
-the minor series your project tests against.
+Pin the minor series your project tests against.
 
 ```rust
 use agent_ident::{identify, Status};
@@ -31,7 +33,7 @@ Enable the optional `serde` feature and add `serde_json`:
 
 ```toml
 [dependencies]
-agent-ident = { version = "~0.4", features = ["serde"] }
+agent-ident = { version = "~0.5", features = ["serde"] }
 serde_json = "1"
 ```
 
@@ -62,7 +64,7 @@ not currently provide a public custom-rules API.
 
 ```toml
 [dependencies]
-agent-ident = { version = "~0.4", features = ["custom-rules"] }
+agent-ident = { version = "~0.5", features = ["custom-rules"] }
 ```
 
 ```rust

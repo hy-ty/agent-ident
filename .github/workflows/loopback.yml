@@ -1,0 +1,48 @@
+name: Loopback compatibility
+on:
+  workflow_dispatch:
+    inputs:
+      client:
+        description: Pinned client or reviewed Copilot comparison
+        type: choice
+        required: true
+        default: all
+        options: [all, openai, claude, codex, copilot, compare]
+
+permissions:
+  contents: read
+concurrency:
+  group: loopback-compatibility
+  cancel-in-progress: false
+
+jobs:
+  discover:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && (inputs.client || 'all') == 'all'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Check upstream metadata without installing releases
+        run: python3 .github/loopback/discover.py
+
+  capture:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        client: ${{ fromJSON((inputs.client || 'all') == 'all' && '["openai","claude","codex","copilot"]' || format('["{0}"]', inputs.client)) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Build the Rust identifier
+        run: cargo build -p agent-ident --example identify --features serde --locked
+      - name: Fetch locked packages and check isolated launches
+        env:
+          CLIENT: ${{ matrix.client }}
+          LOOPBACK_DISABLED: ${{ vars.LOOPBACK_DISABLED }}
+        run: python3 .github/loopback/monitor.py "$CLIENT"

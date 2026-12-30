@@ -5,7 +5,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        Only public information, please. Share the smallest header fragment that reproduces the problem.
+        Use a minimal public or synthetic example and identify synthetic values.
+        Discard samples containing private data. Do not paste raw requests, logs or CI captures.
   - type: textarea
     id: headers
     attributes:

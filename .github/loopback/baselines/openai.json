@@ -1,0 +1,34 @@
+{
+  "platform": "linux/amd64",
+  "mode": "chat",
+  "provider": "openai",
+  "versions": [
+    "3.76.1"
+  ],
+  "route": "/v1/chat/completions",
+  "signals": {
+    "user-agent": "OpenAI/Python {version}",
+    "x-stainless-lang": "python",
+    "x-stainless-package-version": "{version}",
+    "x-stainless-os": "Linux",
+    "x-stainless-arch": "x64",
+    "x-stainless-runtime": "CPython",
+    "x-stainless-runtime-version": "3.12.16"
+  },
+  "expected": {
+    "status": "matched",
+    "sdk": {
+      "id": "openai_python",
+      "language": "python",
+      "version": "{version}",
+      "confidence": "high",
+      "rule": "openai.python.ua"
+    },
+    "environment": {
+      "os": "linux",
+      "arch": "x64",
+      "runtime": "cpython",
+      "runtime_version": "3.12.16"
+    }
+  }
+}

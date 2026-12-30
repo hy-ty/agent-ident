@@ -1,0 +1,16 @@
+{
+  "platform": "linux/amd64",
+  "mode": "offline",
+  "provider": "openai-compatible",
+  "versions": [
+    "1.0.129",
+    "1.0.128"
+  ],
+  "route": "/v1/chat/completions",
+  "signals": {
+    "user-agent": "copilot-agent-runtime/{version}"
+  },
+  "expected": {
+    "status": "unknown"
+  }
+}

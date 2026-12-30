@@ -53,6 +53,10 @@ jobs:
       - run: cargo xtask codegen --check
       - run: cargo xtask sync-python --check
       - run: cargo xtask scan-public
+      - name: Test loopback tooling with synthetic inputs
+        run: |
+          cargo build -p agent-ident --example identify --features serde --locked
+          PYTHONPATH=sdks/python/src python3 -m unittest discover .github/loopback
       - name: Validate workflow syntax
         uses: docker://rhysd/actionlint:1.7.7
         with:

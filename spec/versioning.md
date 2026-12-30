@@ -85,6 +85,14 @@ Evidence records. `kind` is one of:
 | `self_capture` | A maintainer ran the client against a self-controlled loopback endpoint and recorded the headers. |
 | `lead` | A third-party hint used only to find primary evidence. A lead never supports a rule or a fixture on its own. |
 
+Hosted CI runs are compatibility checks only, including manually dispatched
+runs. A passing job, a repeatable signal or a job summary cannot establish a
+`self_capture` source. For a new capture, a maintainer must independently
+reproduce the observation on a personal device using a self-controlled
+loopback endpoint. A human must check the exact header values and the scope
+of the claim before recording `verified_at`. See the
+[capture review checklist](../CONTRIBUTING.md#capture-review).
+
 `status` is `verified` (the evidence has been checked; `verified_at` is
 required) or `pending` (the evidence is planned but not yet recorded; no
 `verified_at`). `revision` is the pinned commit (abbreviated hash) that the

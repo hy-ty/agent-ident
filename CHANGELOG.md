@@ -7,6 +7,18 @@ API and Evidence.
 
 ## [Unreleased]
 
+### Rules
+
+### Behavior changes
+
+### API
+
+### Evidence
+
+- Clarified how maintainers reproduce and review loopback captures.
+  Hosted CI observations are for compatibility monitoring only.
+  No sources, rules or fixture results changed.
+
 ## [0.4.1] - 2026-12-21
 
 This release is the first since 0.3.1 and adds six coding-agent client rules,

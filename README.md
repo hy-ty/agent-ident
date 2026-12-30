@@ -133,8 +133,9 @@ policy. During the 0.x series:
 * the unstable `custom-rules` API may change in any 0.x release, including
   patch releases.
 
-Pin the minor series you test against, for example `agent-ident = "~0.4"` in
-`Cargo.toml` or `agent-ident~=0.4.1` in `requirements.txt`, and review
+Pin the minor series you test against. For the 0.5 series, use
+`agent-ident = "~0.5"` in `Cargo.toml` or `agent-ident~=0.5.0` in
+`requirements.txt` once that series is published. Review
 [`CHANGELOG.md`](CHANGELOG.md) before upgrading.
 
 ## Status

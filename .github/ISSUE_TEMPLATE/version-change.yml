@@ -12,6 +12,7 @@ body:
     id: before-after
     attributes:
       label: Old and new header values
+      description: Use only public values from the header allow-list. If either sample contains private data, describe the change without quoting it. Do not include raw logs or CI captures.
       render: text
     validations:
       required: true
