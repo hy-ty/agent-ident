@@ -1,5 +1,7 @@
 name: Loopback compatibility
 on:
+  schedule:
+    - cron: '0 20 * * 4' # Thursday 20:00 UTC is Friday 04:00 in Singapore.
   workflow_dispatch:
     inputs:
       client:

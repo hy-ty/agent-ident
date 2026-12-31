@@ -1,9 +1,13 @@
 # Offline client compatibility
 
-The [manual workflow](../workflows/loopback.yml) checks model requests from
+The [compatibility workflow](../workflows/loopback.yml) checks model requests from
 four pinned Linux x86-64 clients against both SDKs. The workflow accepts no
-package names, URLs or commands. It runs only on the default branch and has
-no scheduled, push or pull request trigger.
+package names, URLs or commands. It runs only on the default branch.
+
+The weekly run is scheduled for Friday at 04:00 Singapore time (Thursday
+at 20:00 UTC). It checks all four clients and queries upstream releases.
+Manual runs remain available. Pushes and pull requests do not trigger this
+workflow.
 
 | Client | Entry point | Expected observation |
 | --- | --- | --- |
